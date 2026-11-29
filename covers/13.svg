@@ -5,10 +5,10 @@
     </linearGradient>
   </defs>
   <rect width="900" height="500" fill="url(#g)"/>
-  <circle cx="790" cy="90" r="150" fill="#e6162d" opacity="0.28"/>
+  <circle cx="790" cy="90" r="150" fill="#0066ff" opacity="0.28"/>
   <circle cx="820" cy="420" r="90" fill="#fff" opacity="0.06"/>
-  <rect x="60" y="52" width="10" height="44" rx="5" fill="#e6162d"/>
-  <text x="86" y="84" fill="#fff" font-size="26" opacity="0.9" font-family="PingFang SC,Microsoft YaHei,sans-serif">国际 · 微博</text>
-  <text x="60" y="188" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">好心人向失主索要100</text><text x="60" y="250" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">元，为何却换来一纸报警</text><text x="60" y="312" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">单？</text>
+  <rect x="60" y="52" width="10" height="44" rx="5" fill="#0066ff"/>
+  <text x="86" y="84" fill="#fff" font-size="26" opacity="0.9" font-family="PingFang SC,Microsoft YaHei,sans-serif">国际 · 知乎</text>
+  <text x="60" y="219" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">俄剧《斯大林》：打破脸</text><text x="60" y="281" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">谱化，还原真实人性</text>
   <text x="60" y="452" fill="#fff" font-size="22" opacity="0.6" font-family="PingFang SC,Microsoft YaHei,sans-serif">每日热点美文 · NO.13</text>
 </svg>
