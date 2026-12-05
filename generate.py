@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把热点改写成适合头条/公众号发表的短美文，输出 posts.json。
+"""原样呈现全网热榜热点（不加工、不评论），加配图，输出 posts.json。
 兼容任意 OpenAI 格式的国产大模型：DeepSeek / 通义 / 智谱 / 硅基流动等。
 API Key 从环境变量 LLM_API_KEY 读取，绝不写进代码。
 封面策略：优先抓原文真实新闻配图（本地化存 covers/，不外链防盗链），
@@ -18,22 +18,15 @@ BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com")
 MODEL = os.getenv("LLM_MODEL", "deepseek-flash")
 API_KEY = os.getenv("LLM_API_KEY", "")
 
-SYSTEM_PROMPT = """你是资深自媒体编辑，为今日头条和微信公众号写热点短评美文。
-规则：
-1. 只依据给定热点信息写作，不编造事实、数据、引语；不确定的写"据报道/网传"。
-2. 不做政治敏感评判，不站队、不煽动，聚焦事件本身的看点或生活启发。
-3. 每篇输出严格为 JSON：{"title": "...", "body": "..."}
-   - title：20-30字，有信息量，不标题党、不用震惊体。
-   - body：700-1000字，5-7自然段，段落之间用 \n\n 分隔：
-     ①开头点题：一句话说清事情 what/why；
-     ②背景铺垫：交代来龙去脉，2段；
-     ③事实陈述：按时间或逻辑顺序客观复述事件经过，只写已确认的信息，不脑补细节，1-2段；
-     ④事实短评：仅就事实本身点明看点，不预测影响趋势、不替各方揣测立场，1段；
-     ⑤收尾：点题升华，并用一句有新意的互动提问结尾。
-4. 结尾互动提问禁止用"你怎么看""欢迎留言""你如何看待"这类套话，
-   要贴合本篇主题、具体且有代入感，每篇都不一样。
-5. 语言口语化、有温度、有细节；信息密度高，不空喊口号。
-6. 只输出 JSON，不要代码块标记。"""
+SYSTEM_PROMPT = """你是热点摘要评论员。任务：针对给定原始摘要写一段短评。
+铁律：
+1. 摘要是唯一事实来源，只写摘要里明确出现的信息，不引入摘要外的任何事实、背景、数据、引语；不确定的写"据报道/网传"。
+2. 不猜测动机、不预判趋势、不补充原因、不替任何一方立场说话。
+3. 摘要里没有的信息一律不写，宁可少写不可补全；不做政治敏感评判，不站队、不煽动。
+4. 输出严格为 JSON：{"comment": "..."}
+   - comment：150-300字，1-2自然段，口语化、信息密度高，
+     只围绕摘要文字本身点明信息看点，不升华、不喊口号。
+5. 只输出 JSON，不要代码块标记。"""
 
 # 结尾互动提问的轮换池：AI 未给出新意提问时按序号取用，保证不重复
 ENDING_QUESTIONS = [
@@ -122,7 +115,7 @@ def make_cover(title, platform, idx):
   <rect x="60" y="52" width="10" height="44" rx="5" fill="{accent}"/>
   <text x="86" y="84" fill="#fff" font-size="26" opacity="0.9" font-family="PingFang SC,Microsoft YaHei,sans-serif">{esc_xml(label)} · {esc_xml(platform)}</text>
   {title_svg}
-  <text x="60" y="452" fill="#fff" font-size="22" opacity="0.6" font-family="PingFang SC,Microsoft YaHei,sans-serif">每日热点美文 · NO.{idx:02d}</text>
+  <text x="60" y="452" fill="#fff" font-size="22" opacity="0.6" font-family="PingFang SC,Microsoft YaHei,sans-serif">热点速览 · NO.{idx:02d}</text>
 </svg>'''
 
 
@@ -202,13 +195,11 @@ def save_real_image(url, idx):
 
 
 def call_llm(topic, max_retry=3):
-    """调用大模型，返回 (title, body)。失败重试 max_retry 次，仍失败才抛异常降级。"""
+    """调用大模型，只针对摘要生成短评。失败重试 max_retry 次，仍失败才抛异常。"""
     user = (
         f"热点标题：{topic['title']}\n"
-        f"来源平台：{topic['platform']}\n"
-        f"补充信息：{topic.get('desc') or '无'}\n\n"
-        "请据此写一篇 700-1000 字、5-7 自然段的头条/公众号短评美文，"
-        "结尾用一个贴合本篇、不落俗套的互动提问。"
+        f"原始摘要：{topic['desc']}\n\n"
+        "请严格依据上面的原始摘要写一段短评，不得引入摘要之外的信息。"
     )
     payload = {
         "model": MODEL,
@@ -216,8 +207,8 @@ def call_llm(topic, max_retry=3):
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user},
         ],
-        "temperature": 0.9,
-        "max_tokens": 2200,
+        "temperature": 0.5,
+        "max_tokens": 700,
         "stream": False,
     }
     # 部分模型默认开启思考模式，这里关闭以省钱提速；不支持的厂商会忽略该字段
@@ -237,7 +228,7 @@ def call_llm(topic, max_retry=3):
             content = resp.json()["choices"][0]["message"]["content"] or ""
             content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
             obj = json.loads(content)
-            return (obj.get("title") or topic["title"]).strip(), (obj.get("body") or "").strip()
+            return (obj.get("comment") or "").strip()
         except Exception as e:
             last_err = e
             if attempt < max_retry:
@@ -341,33 +332,59 @@ def fallback(topic, idx):
     return title, "\n\n".join(parts)
 
 
+def is_compliant(topic):
+    """合规底线：过滤违法违规有害内容，正常新闻报道保留。返回 True 表示可呈现。"""
+    text = ((topic.get("title") or "") + " " + (topic.get("desc") or "")).lower()
+    blocked = (
+        "色情", "裸照", "裸聊", "招嫖", "成人网站",
+        "赌博网站", "博彩平台", "网络赌场", "私彩",
+        "贩毒", "吸毒", "制毒",
+        "暴恐", "恐怖袭击", "邪教组织",
+        "自制枪支", "买卖枪支",
+    )
+    if not any(kw in text for kw in blocked):
+        return True
+    # 执法/司法语境下的报道属正常新闻，予以保留
+    safe_ctx = ("警方", "破获", "查处", "打击", "判决", "抓获", "通报", "法院")
+    return any(s in text for s in safe_ctx)
+
+
+def has_substance(desc):
+    """摘要是否有实质内容：排除空、过短、纯热度数字。"""
+    s = (desc or "").strip()
+    if len(s) < 20:
+        return False
+    if re.fullmatch(r"热度[:：]\s*\d+", s):
+        return False
+    return True
+
+
 def main():
-    if not API_KEY:
-        print("[warn] 未设置 LLM_API_KEY，将全部使用降级简介。")
     hot_path = "hot.json" if os.path.exists("hot.json") else "data/hot.json"
     with open(hot_path, encoding="utf-8") as f:
         hot = json.load(f)
 
     os.makedirs("covers", exist_ok=True)
-    posts, failed = [], 0
+    posts, skipped = [], 0
     for i, topic in enumerate(hot["items"], 1):
-        try:
-            if not API_KEY:
-                raise RuntimeError("no api key")
-            title, body = call_llm(topic)
-            print(f"  [{i}/{len(hot['items'])}] AI 生成成功 {len(body)}字")
-        except Exception as e:
-            failed += 1
-            title, body = fallback(topic, i)
-            print(f"  [{i}/{len(hot['items'])}] 降级处理: {str(e)[:60]}")
+        if not is_compliant(topic):
+            skipped += 1
+            print(f"  [{i}] 合规过滤跳过: {topic['title'][:40]}")
+            continue
 
-        # 结尾如果还是套话，替换成轮换提问
-        if has_cliche(body):
-            cut = max(body.rfind("\n\n"), body.rfind("。"))
-            body = body[:cut].rstrip("。，, ") + "。" + ENDING_QUESTIONS[(i - 1) % len(ENDING_QUESTIONS)]
-            print(f"      结尾套话已替换为轮换提问")
+        title = topic["title"]
+        desc = (topic.get("desc") or "").strip()
+        # 有实质摘要才生成短评，短评只针对摘要本身；无摘要不评论
+        comment = ""
+        if has_substance(desc):
+            try:
+                comment = call_llm(topic)
+                print(f"  [{i}] 摘要短评成功 {len(comment)}字")
+            except Exception as e:
+                print(f"  [{i}] 短评失败，保留摘要原文: {str(e)[:50]}")
+        body = ("【原始摘要】\n" + desc + "\n\n【摘要短评】\n" + comment) if comment else desc
 
-        # 封面：优先真实新闻配图，抓不到则回退 SVG
+        # 配图：优先真实新闻配图，抓不到则回退 SVG
         cover_path, real_hit = None, False
         img_url = find_real_image(topic)
         if img_url:
@@ -377,7 +394,7 @@ def main():
             cover_path = f"covers/{i:02d}.svg"
             with open(cover_path, "w", encoding="utf-8") as f:
                 f.write(make_cover(title, topic["platform"], i))
-        print(f"      封面: {'真实图' if real_hit else 'SVG回退'} -> {cover_path}")
+        print(f"  [{i}] {title[:30]} | 封面:{'真实图' if real_hit else 'SVG回退'}")
 
         posts.append({
             "title": title,
@@ -387,7 +404,6 @@ def main():
             "platform": topic["platform"],
             "cover": cover_path,
         })
-        time.sleep(2)  # 拉开请求间隔，降低触发智谱免费额度限流的概率
 
     result = {
         "updated_at": hot["updated_at"],
@@ -402,7 +418,7 @@ def main():
             json.dump(result, f, ensure_ascii=False, indent=2)
     save("posts.json")
     save("data/posts.json")
-    print(f"[ok] 生成 {len(posts)} 篇（降级 {failed} 篇）+ {len(posts)} 张封面 -> posts.json / covers/")
+    print(f"[ok] 原样呈现 {len(posts)} 条（合规过滤 {skipped} 条）+ {len(posts)} 张封面 -> posts.json / covers/")
 
 
 if __name__ == "__main__":
