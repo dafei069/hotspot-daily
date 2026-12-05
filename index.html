@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>每日热点美文 · 一键复制发布</title>
+<title>热点速览 · 一键复制转发</title>
 <style>
   :root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#6b7280;--line:#e8eaed;--brand:#c0392b;--brand2:#e74c3c;--tag:#fdf2f0}
   *{box-sizing:border-box}
@@ -39,17 +39,17 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>每日热点美文</h1>
-    <p>全网热点 · 每日自动更新 · 一键复制即可发布</p>
+    <h1>热点速览</h1>
+    <p>全网热点原样呈现 · 每日更新 · 一键复制即可转发</p>
     <span class="day" id="day">加载中…</span>
   </header>
   <main id="list"><div class="empty">正在加载今日内容…</div></main>
   <footer>
-    内容由 AI 辅助生成，请人工核对事实后再发布<br>
-    素材来源为公开热榜 · 封面为自动生成 · 仅供个人学习参考
+    标题与摘要原样呈现自公开热榜，短评仅针对摘要本身，请以原始报道为准<br>
+    封面为自动配图 · 仅供个人学习参考
   </footer>
 </div>
-<div class="toast" id="toast">已复制，去粘贴发布吧</div>
+<div class="toast" id="toast">已复制，去粘贴转发吧</div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -66,12 +66,12 @@ function render(data){
         <div class="meta">
           <span class="no">${i+1}</span>
           <span class="plat">${p.platform||'热点'}</span>
-          <span>${(p.body||'').length} 字</span>
+          <span>${(p.body||'').length ? (p.body.length+' 字') : '原文标题'}</span>
         </div>
         <h2>${esc(p.title)}</h2>
         <div class="body fold" id="b${i}">${esc(p.body)}</div>
         <div class="acts">
-          <button class="copy" onclick="doCopy(${i})">一键复制全文</button>
+          <button class="copy" onclick="doCopy(${i})">一键复制转发</button>
           <button class="more" onclick="toggle(${i},this)">展开全文</button>
           ${p.url?`<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener">查看原始热点 ↗</a>`:''}
         </div>
@@ -86,7 +86,10 @@ function toggle(i,btn){
 }
 async function doCopy(i){
   const p=POSTS[i];
-  const text = p.title + '\n\n' + p.body + '\n\n（素材来源：' + (p.platform||'公开热榜') + '）';
+  let text = p.title;
+  if(p.body) text += '\n\n' + p.body;
+  if(p.url) text += '\n\n原文：' + p.url;
+  text += '\n\n（来源：' + (p.platform||'公开热榜') + '）';
   try{
     await navigator.clipboard.writeText(text);
   }catch(e){
