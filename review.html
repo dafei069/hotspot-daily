@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>先审后发 · 审核台</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1f2329;--sub:#6b7280;--line:#e8eaed;--brand:#c0392b;--ok:#16a34a;--no:#6b7280}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:24px 18px 80px}
+  header{text-align:center;padding:12px 0 18px}
+  header h1{margin:0 0 6px;font-size:24px}
+  header p{margin:0;color:var(--sub);font-size:13px}
+  .bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 24px}
+  button{border:0;border-radius:8px;padding:9px 16px;font-size:13px;cursor:pointer;font-weight:600}
+  .b-primary{background:var(--brand);color:#fff}
+  .b-ok{background:var(--ok);color:#fff}
+  .b-no{background:#eef0f2;color:#374151}
+  .b-export{background:#1f2937;color:#fff}
+  .stat{color:var(--sub);font-size:13px;margin-left:6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .card.rejected{opacity:.45}
+  .card.accepted{border-color:var(--ok)}
+  .inner{padding:18px 22px}
+  .meta{font-size:12px;color:var(--sub);margin-bottom:6px}
+  .card h2{font-size:18px;margin:0 0 10px}
+  .sec-t{font-size:12px;font-weight:700;color:var(--brand);margin:10px 0 3px}
+  .txt{font-size:14px;color:#374151;white-space:pre-wrap}
+  .caption{font-size:12px;color:#9ca3af;margin-top:4px}
+  .tags{font-size:12px;color:var(--brand);margin-top:8px}
+  .acts{display:flex;gap:8px;margin-top:14px}
+  .empty{text-align:center;color:var(--sub);padding:50px 0}
+  textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:8px;padding:8px;font:14px/1.6 inherit;resize:vertical}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1f2329;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;z-index:9}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>先审后发 · 审核台</h1>
+    <p>读取 draft.json 草稿，逐条通过或驳回，导出 posts.json 后再发布上线</p>
+  </header>
+  <div class="bar">
+    <button class="b-ok" onclick="acceptAll()">全部通过</button>
+    <button class="b-no" onclick="rejectAll()">全部驳回</button>
+    <button class="b-export" onclick="exportPosts()">导出 posts.json</button>
+    <span class="stat" id="stat"></span>
+  </div>
+  <main id="list"><div class="empty">正在加载草稿…</div></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s=>document.querySelector(s);
+let DATA={}, STATUS={};
+function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function updStat(){
+  const ps=DATA.posts||[];
+  const ok=ps.filter((_,i)=>STATUS[i]==='accept').length;
+  const no=ps.filter((_,i)=>STATUS[i]==='reject').length;
+  $('#stat').textContent=`共 ${ps.length} 条 · 通过 ${ok} · 驳回 ${no} · 未审 ${ps.length-ok-no}`;
+}
+function render(){
+  const ps=DATA.posts||[];
+  if(!ps.length){$('#list').innerHTML='<div class="empty">草稿为空</div>';updStat();return;}
+  $('#list').innerHTML=ps.map((p,i)=>{
+    const st=STATUS[i]||'';
+    return `<article class="card ${st==='reject'?'rejected':''} ${st==='accept'?'accepted':''}">
+      <div class="inner">
+        <div class="meta">NO.${i+1} · ${esc(p.platform||'')} · ${(p.categories||[]).join(' / ')} · 字数 ${(p.body||'').replace(/\s/g,'').length}</div>
+        <h2>${esc(p.title)}</h2>
+        <div class="sec-t">事件</div><div class="txt">${esc(p.event||'')}</div>
+        <div class="caption">配图：${esc(p.caption||'')} ${p.cover?`(${esc(p.cover)})`:''}</div>
+        <div class="sec-t">评论（可编辑）</div>
+        <textarea id="body${i}">${esc(p.body||'')}</textarea>
+        <div class="tags">${(p.tags||[]).join(' ')}</div>
+        <div class="acts">
+          <button class="b-ok" onclick="setSt(${i},'accept')">通过</button>
+          <button class="b-no" onclick="setSt(${i},'reject')">驳回</button>
+          <button class="b-no" onclick="setSt(${i},'')">撤销</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  updStat();
+}
+function setSt(i,st){STATUS[i]=st;render();}
+function acceptAll(){(DATA.posts||[]).forEach((_,i)=>STATUS[i]='accept');render();toast('已全部通过');}
+function rejectAll(){(DATA.posts||[]).forEach((_,i)=>STATUS[i]='reject');render();toast('已全部驳回');}
+function syncEdits(){
+  (DATA.posts||[]).forEach((p,i)=>{const el=$('#body'+i);if(el)p.body=el.value;});
+}
+function exportPosts(){
+  syncEdits();
+  const approved=(DATA.posts||[]).filter((_,i)=>STATUS[i]==='accept');
+  if(!approved.length){toast('没有已通过的条目');return;}
+  const out={updated_at:DATA.updated_at,generated_at:DATA.generated_at,word_range:DATA.word_range,posts:approved};
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='posts.json';
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
+  toast(`已导出 ${approved.length} 条`);
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600);}
+fetch('draft.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;render();})
+  .catch(()=>{ $('#list').innerHTML='<div class="empty">加载失败，请确认 draft.json 存在</div>'; });
+</script>
+</body>
+</html>
