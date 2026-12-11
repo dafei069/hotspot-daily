@@ -3,35 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>热点速览 · 一键复制转发</title>
+<title>今日热点 · 深度评论 一键复制</title>
 <style>
-  :root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#6b7280;--line:#e8eaed;--brand:#c0392b;--brand2:#e74c3c;--tag:#fdf2f0}
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1f2329;--sub:#6b7280;--line:#e8eaed;--brand:#c0392b;--brand2:#e74c3c;--tag:#fdf2f0}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-  .wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
-  header{text-align:center;padding:18px 0 26px}
-  header h1{margin:0 0 6px;font-size:26px;letter-spacing:1px}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:880px;margin:0 auto;padding:28px 18px 64px}
+  header{text-align:center;padding:18px 0 24px}
+  header h1{margin:0 0 6px;font-size:28px;letter-spacing:1px}
   header p{margin:0;color:var(--sub);font-size:13px}
-  .day{display:inline-block;margin-top:12px;background:var(--tag);color:var(--brand);border-radius:20px;padding:3px 14px;font-size:12px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .day{display:inline-block;margin-top:12px;background:var(--tag);color:var(--brand);border-radius:20px;padding:4px 15px;font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
   .cover{width:100%;height:auto;display:block;background:#1f2d3d}
-  .inner{padding:20px 22px}
-  .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-bottom:8px;flex-wrap:wrap}
-  .no{background:var(--brand);color:#fff;width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
-  .plat{background:#f1f3f5;border-radius:4px;padding:1px 7px}
-  .card h2{font-size:19px;margin:4px 0 12px;line-height:1.5}
-  .body{white-space:pre-wrap;color:#374151}
-  .body.fold{max-height:150px;overflow:hidden;position:relative}
-  .body.fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:48px;background:linear-gradient(transparent,#fff)}
-  .acts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center}
-  button{border:0;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;font-weight:600}
+  .inner{padding:22px 24px}
+  .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-bottom:10px;flex-wrap:wrap}
+  .no{background:var(--brand);color:#fff;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+  .plat{background:#f1f3f5;border-radius:4px;padding:2px 8px}
+  .wc{background:#eef6ff;color:#2b6cb0;border-radius:4px;padding:2px 8px}
+  .card h2{font-size:20px;margin:4px 0 14px;line-height:1.5}
+  .body{white-space:pre-wrap;color:#374151;font-size:15.5px}
+  .body.fold{max-height:240px;overflow:hidden;position:relative}
+  .body.fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,#fff)}
+  .acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
+  button{border:0;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600}
   .copy{background:var(--brand);color:#fff}
   .copy:hover{background:var(--brand2)}
   .more{background:#f1f3f5;color:#374151}
   a.src{color:var(--sub);font-size:12px;text-decoration:none;margin-left:auto}
   a.src:hover{color:var(--brand)}
-  footer{text-align:center;color:#9ca3af;font-size:12px;margin-top:30px;line-height:1.9}
-  .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#1f2329;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+  footer{text-align:center;color:#9ca3af;font-size:12px;margin-top:32px;line-height:1.9}
+  .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#1f2329;color:#fff;padding:11px 22px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
   .toast.show{opacity:1}
   .empty{text-align:center;color:var(--sub);padding:50px 0}
 </style>
@@ -39,13 +40,13 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>热点速览</h1>
-    <p>全网热点原样呈现 · 每日更新 · 一键复制即可转发</p>
+    <h1>今日热点</h1>
+    <p>全网热点事件 · 深度评论 · 每天自动更新 · 一键复制即可转发</p>
     <span class="day" id="day">加载中…</span>
   </header>
   <main id="list"><div class="empty">正在加载今日内容…</div></main>
   <footer>
-    标题与摘要原样呈现自公开热榜，短评仅针对摘要本身，请以原始报道为准<br>
+    热点标题与摘要来自公开热榜，评论仅依据公开摘要撰写，请以原始报道为准<br>
     封面为自动配图 · 仅供个人学习参考
   </footer>
 </div>
@@ -57,16 +58,18 @@ let POSTS = [];
 
 function render(data){
   POSTS = data.posts || [];
-  $('#day').textContent = '更新于 ' + (data.updated_at || data.generated_at || '');
+  $('#day').textContent = '更新于 ' + (data.generated_at || data.updated_at || '');
   if(!POSTS.length){ $('#list').innerHTML = '<div class="empty">今日暂无内容</div>'; return; }
-  $('#list').innerHTML = POSTS.map((p,i)=>`
+  $('#list').innerHTML = POSTS.map((p,i)=>{
+    const len = (p.body||'').length;
+    return `
     <article class="card">
       ${p.cover?`<img class="cover" src="${esc(p.cover)}" alt="${esc(p.title)}" loading="lazy">`:''}
       <div class="inner">
         <div class="meta">
           <span class="no">${i+1}</span>
           <span class="plat">${p.platform||'热点'}</span>
-          <span>${(p.body||'').length ? (p.body.length+' 字') : '原文标题'}</span>
+          <span class="wc">${len} 字</span>
         </div>
         <h2>${esc(p.title)}</h2>
         <div class="body fold" id="b${i}">${esc(p.body)}</div>
@@ -76,7 +79,8 @@ function render(data){
           ${p.url?`<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener">查看原始热点 ↗</a>`:''}
         </div>
       </div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 }
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toggle(i,btn){
@@ -86,8 +90,7 @@ function toggle(i,btn){
 }
 async function doCopy(i){
   const p=POSTS[i];
-  let text = p.title;
-  if(p.body) text += '\n\n' + p.body;
+  let text = p.title + '\n\n' + (p.body||'');
   if(p.url) text += '\n\n原文：' + p.url;
   text += '\n\n（来源：' + (p.platform||'公开热榜') + '）';
   try{
