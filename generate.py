@@ -149,6 +149,13 @@ def _og_image_from_html(html):
 
 
 def find_real_image(topic):
+    # 优先用热榜接口自带的配图（百度 img / 头条 Image），最稳
+    embedded = (topic.get("img_url") or "").strip()
+    if embedded:
+        if embedded.startswith("//"):
+            embedded = "https:" + embedded
+        return embedded
+    # 兜底：抓原文页 og:image
     url, pf = topic.get("url", ""), topic.get("platform", "")
     if not url:
         return None
@@ -176,13 +183,13 @@ def save_real_image(url, idx):
         r = requests.get(url, headers=IMG_HEADERS, timeout=20, stream=True)
         ct = r.headers.get("Content-Type", "")
         cl = int(r.headers.get("Content-Length") or 0)
-        if "image" not in ct or cl < 15000 or cl > 8_000_000:
+        if "image" not in ct or cl > 8_000_000:
             return None
         path = f"covers/{idx:02d}.jpg"
         with open(path, "wb") as f:
             for chunk in r.iter_content(8192):
                 f.write(chunk)
-        if os.path.getsize(path) < 15000:
+        if os.path.getsize(path) < 3000:
             os.remove(path)
             return None
         return path
