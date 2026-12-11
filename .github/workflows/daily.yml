@@ -1,7 +1,7 @@
 name: 每日热点更新
 
-# 每天北京时间 05:00（UTC 21:00）自动运行：抓热榜 -> 生成评论配图 -> 提交草稿
-# 先审后发：只提交 draft.json，人工在 review.html 审核导出 posts.json 后才上线
+# 每天北京时间 05:00（UTC 21:00）自动运行：抓热榜 -> 生成评论配图 -> 直接发布
+# 自动生成 posts.json 与 feed.xml 并提交，无需人工审核
 # 选在低峰时段是为了避开大模型限流（已验证高峰期限流严重、低峰 15/15 全成功）
 on:
   schedule:
@@ -34,14 +34,14 @@ jobs:
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
         run: python generate.py
 
-      - name: 提交草稿（先审后发，不自动发布 posts.json）
+      - name: 提交发布
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add draft.json data/draft.json hot.json data/hot.json covers/
+          git add posts.json data/posts.json feed.xml data/feed.xml hot.json data/hot.json covers/
           if git diff --cached --quiet; then
             echo "无变化，跳过提交"
           else
-            git commit -m "生成草稿 $(date +'%Y-%m-%d %H:%M')"
+            git commit -m "自动更新 $(date +'%Y-%m-%d %H:%M')"
             git push
           fi
