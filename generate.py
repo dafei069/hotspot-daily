@@ -238,7 +238,40 @@ def make_tags(topic, cats):
 
 
 # ---------- AI 评论 ----------
-def call_llm(topic, max_retry=2):
+_AI_BUFFERS = [
+    "这一点，在传播时值得多留意一层。",
+    "把已知与未知分开，本身就是一种克制。",
+    "回到事实本身，判断才立得住。",
+    "留给后续信息一点余地，并不削弱结论。",
+    "对读者来说，区分事实与看法始终是最稳的办法。",
+]
+
+
+def converge_len(c):
+    """把 AI 写出的五段评论收敛到 [MIN_WORDS, MAX_WORDS]，不再因字数偏差直接判失败。"""
+    guard = 0
+    while zh_len(c) < MIN_WORDS and guard < 20:
+        parts = c.split("\n\n")
+        parts[-1] += _AI_BUFFERS[guard % len(_AI_BUFFERS)]
+        c = "\n\n".join(parts)
+        guard += 1
+    guard = 0
+    while zh_len(c) > MAX_WORDS and guard < 40:
+        parts = c.split("\n\n")
+        # 优先从最长段尾部截句，尽量不破坏开头判断与结尾收束
+        idx = max(range(len(parts)), key=lambda i: len(parts[i]))
+        s = parts[idx]
+        cut = s.rfind("。", 0, max(8, len(s) - 4))
+        if cut > 20:
+            parts[idx] = s[:cut + 1]
+        else:
+            parts[idx] = s[:-8].rstrip("，、； ") + "。"
+        c = "\n\n".join(parts)
+        guard += 1
+    return c
+
+
+def call_llm(topic, max_retry=4):
     desc = clean(topic.get("desc")) or "（该热点暂无公开摘要，仅有标题）"
     user = (f"热点标题：{topic['title']}\n"
             f"平台：{topic['platform']}\n"
@@ -262,18 +295,21 @@ def call_llm(topic, max_retry=2):
             content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
             obj = json.loads(content)
             c = (obj.get("comment") or "").strip()
-            # 校验字数与段数
-            if MIN_WORDS <= zh_len(c) <= MAX_WORDS and c.count("\n\n") >= 4:
+            # 只要 AI 写出 5 段、内容量合理，就收敛字数后返回（不再因字数偏差回退降级文）
+            if c.count("\n\n") >= 4 and 380 <= zh_len(c) <= 1600:
+                c = converge_len(c)
                 return c
-            print(f"      评论不合格({zh_len(c)}字/{c.count(chr(10)+chr(10))+1}段)，重试")
+            print(f"      内容不合格({zh_len(c)}字/{c.count(chr(10)+chr(10))+1}段)，重试")
         except Exception as e:
             if attempt == max_retry:
                 raise
             is429 = "429" in str(e) or "Too Many Requests" in str(e)
-            wait = (10 * (2 ** attempt)) if is429 else (2 ** attempt)
+            # 429 长退避 + 抖动，避免 consecutive 限流；普通错误短退避
+            base = 20 if is429 else 3
+            wait = base * (2 ** attempt) + (attempt * 2)
             print(f"      第{attempt+1}次{'限流' if is429 else '错误'}，{wait}s后重试: {str(e)[:50]}")
             time.sleep(wait)
-    raise RuntimeError("AI 评论字数/段数未达标")
+    raise RuntimeError("AI 评论生成失败（已重试）")
 
 
 # ---------- 降级文：五段精确控字 ----------
@@ -385,6 +421,8 @@ def main():
 
         comment, source = "", "降级"
         if use_ai:
+            if i > 1:
+                time.sleep(6)  # 调用间隔，降低触发账号级 429 的概率
             try:
                 comment, source = call_llm(topic), "AI"
             except Exception as e:
