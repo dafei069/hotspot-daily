@@ -1,26 +1,20 @@
 # -*- coding: utf-8 -*-
-"""抓取全网热榜，去重后取 15 条，输出 data/hot.json。
-平台与 API 均沿用已验证可用的配置（uapis.cn 12 平台）。
+"""抓取百度热搜 + 今日头条热榜，去重后取 15 条，输出 data/hot.json。
+只用官方接口：百度 top.baidu.com（带 desc 摘要+配图）、头条 hot-board（带配图）。
+不依赖需要登录 Cookie / 风控严的平台（微博、知乎等）。
+每条保留 img_url 供 generate.py 本地化配图。
 """
 import json
 import os
 import re
-import time
 import requests
 from datetime import datetime
 
-API = "https://uapis.cn/api/v1/misc/hotboard"
-PLATFORMS = [
-    "weibo", "zhihu", "toutiao", "douyin", "baidu", "xiaohongshu",
-    "bilibili", "juejin", "36kr", "sina", "ithome", "thepaper",
-]
-PLATFORM_CN = {
-    "weibo": "微博", "zhihu": "知乎", "toutiao": "头条",
-    "douyin": "抖音", "baidu": "百度", "xiaohongshu": "小红书",
-    "bilibili": "B站", "juejin": "掘金", "36kr": "36氪",
-    "sina": "新浪", "ithome": "IT之家", "thepaper": "澎湃",
-}
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; HotDigest/2.0)"}
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
+      "Accept-Language": "zh-CN,zh;q=0.9"}
+BAIDU_API = "https://top.baidu.com/api/board?platform=pc&tab=realtime"
+TOUTIAO_API = "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc"
 TARGET = 15
 
 
@@ -32,46 +26,70 @@ def norm(title):
     return re.sub(r"[\W_]+", "", title).lower()[:24]
 
 
-def fetch_one(platform, retry=2):
-    for i in range(retry + 1):
-        try:
-            r = requests.get(API, params={"type": platform}, headers=HEADERS, timeout=15)
-            r.raise_for_status()
-            items = r.json().get("list") or []
-            out = []
-            for it in items:
-                title = clean(it.get("title"))
+def fetch_baidu():
+    """百度热搜：标题 + desc 摘要 + 配图 img。"""
+    out = []
+    try:
+        r = requests.get(BAIDU_API, headers=UA, timeout=20)
+        r.raise_for_status()
+        cards = (r.json().get("data") or {}).get("cards") or []
+        for card in cards:
+            for it in card.get("content") or []:
+                if not isinstance(it, dict):
+                    continue
+                title = clean(it.get("word"))
                 if not title:
                     continue
-                info = (it.get("extra") or {}).get("info") or []
-                desc = ""
-                for s in info:
-                    if isinstance(s, str) and len(s) > len(title) + 4:
-                        desc = clean(s)
-                        break
                 out.append({
                     "title": title,
-                    "url": it.get("url") or "",
-                    "desc": desc[:220],
-                    "platform": PLATFORM_CN.get(platform, platform),
-                    "hot": str(it.get("hot_value") or ""),
+                    "url": it.get("rawUrl") or it.get("url") or it.get("appUrl") or "",
+                    "desc": clean(it.get("desc"))[:300],
+                    "img_url": it.get("img") or "",
+                    "hot": str(it.get("hotScore") or ""),
+                    "platform": "百度",
                 })
-            return out
-        except Exception as e:
-            if i == retry:
-                print(f"[warn] {platform} 抓取失败: {e}")
-                return []
-            time.sleep(1.5 * (i + 1))
-    return []
+    except Exception as e:
+        print(f"[warn] 百度热搜抓取失败: {e}")
+    return out
+
+
+def fetch_toutiao():
+    """今日头条热榜：标题 + 配图 Image（无摘要，desc 留空）。"""
+    out = []
+    try:
+        r = requests.get(TOUTIAO_API, headers=UA, timeout=20)
+        r.raise_for_status()
+        for it in (r.json().get("data") or []):
+            title = clean(it.get("Title"))
+            if not title:
+                continue
+            img = it.get("Image") or ""
+            if isinstance(img, dict):
+                img = img.get("url") or (img.get("url_list") or [{}])[0].get("url") or ""
+            out.append({
+                "title": title,
+                "url": it.get("Url") or "",
+                "desc": "",
+                "img_url": img,
+                "hot": str(it.get("HotValue") or ""),
+                "platform": "头条",
+            })
+    except Exception as e:
+        print(f"[warn] 头条热榜抓取失败: {e}")
+    return out
 
 
 def main():
-    pools = {p: fetch_one(p) for p in PLATFORMS}
+    baidu = fetch_baidu()
+    toutiao = fetch_toutiao()
+    print(f"[info] 百度 {len(baidu)} 条 | 头条 {len(toutiao)} 条")
+
+    pools = {"baidu": baidu, "toutiao": toutiao}
+    order = ["baidu", "toutiao"]
     all_items, seen = [], set()
-    # 轮转取，保证平台均衡：每轮每平台取 1 条
-    for round_i in range(20):
-        for p in PLATFORMS:
-            pool = pools.get(p, [])
+    for round_i in range(30):
+        for pf in order:
+            pool = pools[pf]
             if round_i >= len(pool):
                 continue
             item = pool[round_i]
@@ -94,7 +112,9 @@ def main():
             json.dump(result, f, ensure_ascii=False, indent=2)
     print(f"[ok] 抓取到 {len(result['items'])} 条热点")
     for i, it in enumerate(result["items"], 1):
-        print(f"  {i:>2}. [{it['platform']}] {it['title']}")
+        has_desc = "摘要" if it["desc"] else "无摘要"
+        has_img = "配图" if it["img_url"] else "无图"
+        print(f"  {i:>2}. [{it['platform']}] {it['title'][:34]} ({has_desc}/{has_img})")
 
 
 if __name__ == "__main__":
