@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
-"""对每条热点生成结构化内容 + 配图，输出 draft.json（待审）与 feed.xml。
-每条结构：标题 / 事件(客观陈述,含关键数字与官方表述) / 配图与图注(标图源) /
-五段评论(710-771字,平均734) / 话题标签。
-AI 优先，失败用等长降级文。配图本地化，失败回退 SVG。
-先审后发：只写 draft.json，人工在 review.html 审核后导出 posts.json。
+"""对每条热点生成内容 + 配图，直接输出 posts.json 与 feed.xml（自动发布）。
+每条：标题 / 配图 / 七八百字评论 / 话题标签。评论由大模型自由撰写，不强制分段结构。
+AI 优先，失败用降级文兜底。配图本地化，失败回退 SVG。
 API Key 从环境变量 LLM_API_KEY 读取，绝不写进代码。
 """
 import json
@@ -20,27 +18,20 @@ BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com")
 MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
 API_KEY = os.getenv("LLM_API_KEY", "")
 
-# 评论字数硬区间：710-771，目标平均 734
-MIN_WORDS, MAX_WORDS, TARGET_WORDS = 710, 771, 734
+# 评论字数：七八百字弹性区间
+MIN_WORDS, MAX_WORDS, TARGET_WORDS = 700, 900, 800
 
-SYSTEM_PROMPT = """你是热点评论员。针对给定热点写一段中文评论，严格遵守下列全部要求。
+SYSTEM_PROMPT = """你是热点评论员。针对给定热点写一篇中文评论。
 
 【事实铁律】
 1. 摘要（如有）是唯一事实来源。只写摘要里明确出现的信息，不引入摘要外的任何事实、背景、数据、引语、人名。摘要没写的就写「据报道」「网传」，或说明暂不清楚。
 2. 不猜测动机、不预判走向、不补充原因、不替任何一方立场说话。不做政治敏感评判，不站队、不煽动。
 
-【结构：必须正好 5 个自然段，用空行分隔】
-- 第 1 段（开头提出判断）：一两句亮明对这件事的核心判断，不绕弯。
-- 第 2 段（分层分析一）：就事实本身分层说清，讲 WHAT——发生了什么、涉及谁。
-- 第 3 段（分层分析二）：讲信息边界与来源，哪些已确认、哪些待核实。
-- 第 4 段（分层分析三）：讲更广的一层关联或看待方式，不延伸编造。
-- 第 5 段（具体影响 + 观点收束）：落到对普通人/相关方的具体影响，最后一句给出观点收束，不喊口号。
+【写法】就事论事地评论这件事，先交代事情本身，再谈值得注意的地方，最后落到对普通人的实际影响。行文自然流畅，按内容需要分段，不套固定模板。
 
-【字数：这是硬指标】
-全文（含标点）必须控制在 710 到 771 字之间，越接近 734 字越好。不足 710 或超过 771 都算不合格。
-五段大致均分，每约 145 字。
+【字数】全文（含标点）控制在 700 到 900 字之间，以 800 字左右为宜。
 
-【输出】严格 JSON：{"comment": "第1段\\n\\n第2段\\n\\n第3段\\n\\n第4段\\n\\n第5段"}
+【输出】严格 JSON：{"comment": "评论正文"}
 只输出 JSON，不要代码块标记。"""
 
 PLATFORM_COLORS = {
@@ -276,7 +267,7 @@ def call_llm(topic, max_retry=4):
     user = (f"热点标题：{topic['title']}\n"
             f"平台：{topic['platform']}\n"
             f"原始摘要：{desc}\n\n"
-            f"请按 5 段结构写一篇 710-771 字的评论，只输出 JSON。")
+            f"请写一篇 700-900 字的评论，只输出 JSON。")
     payload = {
         "model": MODEL,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT},
@@ -295,11 +286,11 @@ def call_llm(topic, max_retry=4):
             content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
             obj = json.loads(content)
             c = (obj.get("comment") or "").strip()
-            # 只要 AI 写出 5 段、内容量合理，就收敛字数后返回（不再因字数偏差回退降级文）
-            if c.count("\n\n") >= 4 and 380 <= zh_len(c) <= 1600:
+            # 内容量合理即收敛字数后返回，不强制分段结构
+            if 380 <= zh_len(c) <= 1600:
                 c = converge_len(c)
                 return c
-            print(f"      内容不合格({zh_len(c)}字/{c.count(chr(10)+chr(10))+1}段)，重试")
+            print(f"      内容不合格({zh_len(c)}字)，重试")
         except Exception as e:
             if attempt == max_retry:
                 raise
@@ -320,7 +311,7 @@ def fallback(topic, idx):
     desc = clean(topic.get("desc"))
     event = make_event(topic)
 
-    p1 = (f"「{title}」冲上{plat}热榜，先给出判断：这条消息值得关注，但更值得先把事实边界划清楚。"
+    p1 = (f"「{title}」冲上{plat}热榜。这条消息值得关注，但更值得先把事实边界划清楚。"
           f"热度说明它被很多人看到，不等于其中的每句话都已经在原始报道里得到核实。")
     p2 = (f"就事实本身看，{event}把它拆开，谁、做了什么、结果如何，几个要素摆清楚，"
           f"事件的轮廓才能成立；热榜呈现的多是浓缩过的摘要，背景和来龙去脉往往并不在其中，"
@@ -332,7 +323,7 @@ def fallback(topic, idx):
           f"事实归事实，看法归看法，两者分开，才不会把推测混进事件。"
           f"把有限的公开信息如实说完，再说明哪些还待核实，既完整又不越界；"
           f"热榜会过去，但核对信息、区分事实与看法这套方法，对每一条消息都适用。")
-    p5 = (f"落到具体影响上：对普通读者而言，最实际的做法是先记下已经确认的部分，"
+    p5 = (f"对普通读者而言，最实际的做法是先记下已经确认的部分，"
           f"对未确认的部分保持关注、等待权威渠道更新，而不是急着拼出一个完整结论。"
           f"多核实一步、少猜一分，既是对这件事负责，也是对读到它的人负责。")
 
@@ -430,7 +421,7 @@ def main():
         if not comment:
             comment = fallback(topic, i)
         n = zh_len(comment)
-        print(f"  [{i}] {clean(topic['title'])[:26]} | {source} {n}字 {comment.count(chr(10)+chr(10))+1}段 {cats}")
+        print(f"  [{i}] {clean(topic['title'])[:26]} | {source} {n}字 {cats}")
 
         # 配图：自带图 -> og:image -> SVG
         cover_path, real_hit = None, False
@@ -463,14 +454,14 @@ def main():
         "posts": posts,
     }
     os.makedirs("data", exist_ok=True)
-    with open("draft.json", "w", encoding="utf-8") as f:
+    with open("posts.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
-    with open("data/draft.json", "w", encoding="utf-8") as f:
+    with open("data/posts.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
     build_feed(posts, result["generated_at"])
     lens = [zh_len(p["body"]) for p in posts]
     avg = round(sum(lens) / len(lens)) if lens else 0
-    print(f"[ok] 草稿 {len(posts)} 条（过滤 {skipped}），字数 {min(lens) if lens else 0}-{max(lens) if lens else 0} 平均 {avg} -> draft.json / feed.xml")
+    print(f"[ok] {len(posts)} 条（过滤 {skipped}），字数 {min(lens) if lens else 0}-{max(lens) if lens else 0} 平均 {avg} -> posts.json / feed.xml")
 
 
 if __name__ == "__main__":
