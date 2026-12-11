@@ -3,108 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>今日热点 · 深度评论 一键复制</title>
+<title>今日热点 · 事件+配图+评论</title>
 <style>
   :root{--bg:#f5f6f8;--card:#fff;--ink:#1f2329;--sub:#6b7280;--line:#e8eaed;--brand:#c0392b;--brand2:#e74c3c;--tag:#fdf2f0}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-  .wrap{max-width:880px;margin:0 auto;padding:28px 18px 64px}
-  header{text-align:center;padding:18px 0 24px}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 18px 80px}
+  header{text-align:center;padding:18px 0 20px}
   header h1{margin:0 0 6px;font-size:28px;letter-spacing:1px}
   header p{margin:0;color:var(--sub);font-size:13px}
   .day{display:inline-block;margin-top:12px;background:var(--tag);color:var(--brand);border-radius:20px;padding:4px 15px;font-size:12px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .filters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 26px}
+  .filters button{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:20px;padding:7px 16px;font-size:13px;cursor:pointer;font-weight:600}
+  .filters button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:22px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
   .cover{width:100%;height:auto;display:block;background:#1f2d3d}
   .inner{padding:22px 24px}
-  .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-bottom:10px;flex-wrap:wrap}
+  .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-bottom:8px;flex-wrap:wrap}
   .no{background:var(--brand);color:#fff;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
   .plat{background:#f1f3f5;border-radius:4px;padding:2px 8px}
-  .wc{background:#eef6ff;color:#2b6cb0;border-radius:4px;padding:2px 8px}
+  .cat{background:#eef6ff;color:#2b6cb0;border-radius:4px;padding:2px 8px}
   .card h2{font-size:20px;margin:4px 0 14px;line-height:1.5}
-  .body{white-space:pre-wrap;color:#374151;font-size:15.5px}
-  .body.fold{max-height:240px;overflow:hidden;position:relative}
-  .body.fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,#fff)}
-  .acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
-  button{border:0;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600}
+  .sec{margin:0 0 16px}
+  .sec-t{font-size:13px;font-weight:700;color:var(--brand);margin-bottom:4px;letter-spacing:.5px}
+  .event{color:#374151;font-size:15px;white-space:pre-wrap}
+  .comment{color:#2f3640;font-size:15.5px;white-space:normal}
+  .comment p{margin:0 0 14px}
+  .caption{font-size:12px;color:#9ca3af;margin-top:6px}
+  .tags{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .tags span{background:var(--tag);color:var(--brand);border-radius:14px;padding:2px 10px;font-size:12px}
+  .card-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;align-items:center}
+  .save{background:#f1f3f5;color:#374151}
   .copy{background:var(--brand);color:#fff}
   .copy:hover{background:var(--brand2)}
-  .more{background:#f1f3f5;color:#374151}
-  a.src{color:var(--sub);font-size:12px;text-decoration:none;margin-left:auto}
+  button{border:0;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600}
+  a.src{color:var(--sub);font-size:12px;text-decoration:none;margin-right:auto}
   a.src:hover{color:var(--brand)}
   footer{text-align:center;color:#9ca3af;font-size:12px;margin-top:32px;line-height:1.9}
   .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#1f2329;color:#fff;padding:11px 22px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
   .toast.show{opacity:1}
   .empty{text-align:center;color:var(--sub);padding:50px 0}
+  .rss{color:var(--sub);font-size:12px;text-decoration:none;margin-left:10px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>今日热点</h1>
-    <p>全网热点事件 · 深度评论 · 每天自动更新 · 一键复制即可转发</p>
+    <p>事件 + 配图 + 评论 · 每日更新 · 一键复制<a class="rss" href="feed.xml">RSS 订阅</a></p>
     <span class="day" id="day">加载中…</span>
   </header>
+  <div class="filters" id="filters">
+    <button data-cat="all" class="active">全网泛热点</button>
+    <button data-cat="财经金融">财经金融</button>
+    <button data-cat="合规纪检">合规纪检</button>
+  </div>
   <main id="list"><div class="empty">正在加载今日内容…</div></main>
   <footer>
-    热点标题与摘要来自公开热榜，评论仅依据公开摘要撰写，请以原始报道为准<br>
-    封面为自动配图 · 仅供个人学习参考
+    热点事件来自公开热榜，评论仅依据公开信息撰写，请以原始报道为准<br>
+    配图标注图源，资料图已注明 · 仅供个人学习参考
   </footer>
 </div>
 <div class="toast" id="toast">已复制，去粘贴转发吧</div>
 
 <script>
 const $ = s => document.querySelector(s);
-let POSTS = [];
+let DATA = {}, CAT = 'all';
 
-function render(data){
-  POSTS = data.posts || [];
-  $('#day').textContent = '更新于 ' + (data.generated_at || data.updated_at || '');
-  if(!POSTS.length){ $('#list').innerHTML = '<div class="empty">今日暂无内容</div>'; return; }
-  $('#list').innerHTML = POSTS.map((p,i)=>{
-    const len = (p.body||'').length;
-    return `
-    <article class="card">
-      ${p.cover?`<img class="cover" src="${esc(p.cover)}" alt="${esc(p.title)}" loading="lazy">`:''}
-      <div class="inner">
-        <div class="meta">
-          <span class="no">${i+1}</span>
-          <span class="plat">${p.platform||'热点'}</span>
-          <span class="wc">${len} 字</span>
-        </div>
-        <h2>${esc(p.title)}</h2>
-        <div class="body fold" id="b${i}">${esc(p.body)}</div>
-        <div class="acts">
-          <button class="copy" onclick="doCopy(${i})">一键复制转发</button>
-          <button class="more" onclick="toggle(${i},this)">展开全文</button>
-          ${p.url?`<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener">查看原始热点 ↗</a>`:''}
-        </div>
-      </div>
-    </article>`;
-  }).join('');
-}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function toggle(i,btn){
-  const el=document.getElementById('b'+i);
-  el.classList.toggle('fold');
-  btn.textContent = el.classList.contains('fold')?'展开全文':'收起';
+
+function render(){
+  $('#day').textContent = '更新于 ' + (DATA.generated_at || DATA.updated_at || '');
+  const items = (DATA.posts||[]).map((p,i)=>({p,i})).filter(o => CAT==='all' || (o.p.categories||[]).includes(CAT));
+  if(!items.length){ $('#list').innerHTML='<div class="empty">该范围暂无内容</div>'; return; }
+  $('#list').innerHTML = items.map(o=>card(o.p,o.i)).join('');
 }
+
+function card(p,i){
+  const cats = (p.categories||[]).filter(c=>c!=='泛热点').map(c=>`<span class="cat">${esc(c)}</span>`).join('');
+  const paras = (p.body||'').split(/\n\s*\n/).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('');
+  return `<article class="card">
+    ${p.cover?`<img class="cover" src="${esc(p.cover)}" alt="${esc(p.title)}" loading="lazy">`:''}
+    <div class="inner">
+      <div class="meta"><span class="no">${i+1}</span><span class="plat">${esc(p.platform||'热点')}</span>${cats}</div>
+      <h2>${esc(p.title)}</h2>
+      <div class="sec"><div class="sec-t">事件</div><div class="event">${esc(p.event||'')}</div></div>
+      ${p.cover?`<div class="caption">配图与图注：${esc(p.caption||'')} <button class="save" style="padding:3px 10px;font-size:12px;margin-left:6px" onclick="saveImg('${esc(p.cover)}')">保存图片</button></div>`:''}
+      <div class="sec" style="margin-top:16px"><div class="sec-t">评论</div><div class="comment">${paras}</div></div>
+      <div class="tags">${(p.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+      <div class="card-foot">
+        ${p.url?`<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener">查看原始热点 ↗</a>`:'<span class="src"></span>'}
+        <button class="copy" onclick="doCopy(${i})">复制本条</button>
+      </div>
+    </div>
+  </article>`;
+}
+
 async function doCopy(i){
-  const p=POSTS[i];
-  let text = p.title + '\n\n' + (p.body||'');
-  if(p.url) text += '\n\n原文：' + p.url;
-  text += '\n\n（来源：' + (p.platform||'公开热榜') + '）';
-  try{
-    await navigator.clipboard.writeText(text);
-  }catch(e){
-    const ta=document.createElement('textarea');
-    ta.value=text;document.body.appendChild(ta);ta.select();
-    document.execCommand('copy');ta.remove();
-  }
-  const t=$('#toast'); t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),1600);
+  const p=DATA.posts[i];
+  let text=p.title+'\n\n【事件】\n'+(p.event||'')+'\n\n【评论】\n'+(p.body||'')+'\n\n'+(p.tags||[]).join(' ');
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){ const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove(); }
+  toast('已复制全文，去粘贴转发吧');
 }
-fetch('posts.json?t='+Date.now()).then(r=>r.json()).then(render)
-  .catch(()=>{ $('#list').innerHTML='<div class="empty">加载失败，请确认 posts.json 已生成</div>'; });
+function saveImg(url){
+  const a=document.createElement('a');a.href=url;a.download=url.split('/').pop()||'热点配图.jpg';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('图片已开始保存');
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600);}
+
+document.querySelectorAll('#filters button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#filters button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');CAT=b.dataset.cat;render();
+}));
+fetch('posts.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;render();})
+  .catch(()=>{ $('#list').innerHTML='<div class="empty">加载失败，请先审核发布（posts.json 不存在）</div>'; });
 </script>
 </body>
 </html>
