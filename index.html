@@ -24,12 +24,8 @@
   .plat{background:#f1f3f5;border-radius:4px;padding:2px 8px}
   .cat{background:#eef6ff;color:#2b6cb0;border-radius:4px;padding:2px 8px}
   .card h2{font-size:20px;margin:4px 0 14px;line-height:1.5}
-  .sec{margin:0 0 16px}
-  .sec-t{font-size:13px;font-weight:700;color:var(--brand);margin-bottom:4px;letter-spacing:.5px}
-  .event{color:#374151;font-size:15px;white-space:pre-wrap}
-  .comment{color:#2f3640;font-size:15.5px;white-space:normal}
+  .comment{color:#2f3640;font-size:15.5px;white-space:normal;margin-top:4px}
   .comment p{margin:0 0 14px}
-  .caption{font-size:12px;color:#9ca3af;margin-top:6px}
   .tags{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
   .tags span{background:var(--tag);color:var(--brand);border-radius:14px;padding:2px 10px;font-size:12px}
   .card-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;align-items:center}
@@ -50,7 +46,7 @@
 <div class="wrap">
   <header>
     <h1>今日热点</h1>
-    <p>事件 + 配图 + 评论 · 每日更新 · 一键复制<a class="rss" href="feed.xml">RSS 订阅</a></p>
+    <p>热点事件 + 配图 + 评论 · 每日更新 · 一键复制<a class="rss" href="feed.xml">RSS 订阅</a></p>
     <span class="day" id="day">加载中…</span>
   </header>
   <div class="filters" id="filters">
@@ -61,7 +57,7 @@
   <main id="list"><div class="empty">正在加载今日内容…</div></main>
   <footer>
     热点事件来自公开热榜，评论仅依据公开信息撰写，请以原始报道为准<br>
-    配图标注图源，资料图已注明 · 仅供个人学习参考
+    仅供个人学习参考
   </footer>
 </div>
 <div class="toast" id="toast">已复制，去粘贴转发吧</div>
@@ -87,9 +83,8 @@ function card(p,i){
     <div class="inner">
       <div class="meta"><span class="no">${i+1}</span><span class="plat">${esc(p.platform||'热点')}</span>${cats}</div>
       <h2>${esc(p.title)}</h2>
-      <div class="sec"><div class="sec-t">事件</div><div class="event">${esc(p.event||'')}</div></div>
-      ${p.cover?`<div class="caption">配图与图注：${esc(p.caption||'')} <button class="save" style="padding:3px 10px;font-size:12px;margin-left:6px" onclick="saveImg('${esc(p.cover)}')">保存图片</button></div>`:''}
-      <div class="sec" style="margin-top:16px"><div class="sec-t">评论</div><div class="comment">${paras}</div></div>
+      ${p.cover?`<div style="text-align:right"><button class="save" style="padding:3px 10px;font-size:12px" onclick="saveImg('${esc(p.cover)}')">保存图片</button></div>`:''}
+      <div class="comment">${paras}</div>
       <div class="tags">${(p.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
       <div class="card-foot">
         ${p.url?`<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener">查看原始热点 ↗</a>`:'<span class="src"></span>'}
@@ -101,7 +96,7 @@ function card(p,i){
 
 async function doCopy(i){
   const p=DATA.posts[i];
-  let text=p.title+'\n\n【事件】\n'+(p.event||'')+'\n\n【评论】\n'+(p.body||'')+'\n\n'+(p.tags||[]).join(' ');
+  let text=p.title+'\n\n'+(p.body||'')+'\n\n'+(p.tags||[]).join(' ');
   try{ await navigator.clipboard.writeText(text); }
   catch(e){ const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove(); }
   toast('已复制全文，去粘贴转发吧');
@@ -118,7 +113,7 @@ document.querySelectorAll('#filters button').forEach(b=>b.addEventListener('clic
   b.classList.add('active');CAT=b.dataset.cat;render();
 }));
 fetch('posts.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;render();})
-  .catch(()=>{ $('#list').innerHTML='<div class="empty">加载失败，请先审核发布（posts.json 不存在）</div>'; });
+  .catch(()=>{ $('#list').innerHTML='<div class="empty">加载失败，请稍后刷新（posts.json 不存在）</div>'; });
 </script>
 </body>
 </html>
