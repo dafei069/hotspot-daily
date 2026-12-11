@@ -5,10 +5,10 @@
     </linearGradient>
   </defs>
   <rect width="900" height="500" fill="url(#g)"/>
-  <circle cx="790" cy="90" r="150" fill="#1a1a1a" opacity="0.28"/>
+  <circle cx="790" cy="90" r="150" fill="#0078d4" opacity="0.28"/>
   <circle cx="820" cy="420" r="90" fill="#fff" opacity="0.06"/>
-  <rect x="60" y="52" width="10" height="44" rx="5" fill="#1a1a1a"/>
-  <text x="86" y="84" fill="#fff" font-size="26" opacity="0.9" font-family="PingFang SC,Microsoft YaHei,sans-serif">科技 · 澎湃</text>
-  <text x="60" y="188" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">美联储如期加息25个基</text><text x="60" y="250" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">点，点阵图预计明年或再</text><text x="60" y="312" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">加息两次（附声明全文）</text>
-  <text x="60" y="452" fill="#fff" font-size="22" opacity="0.6" font-family="PingFang SC,Microsoft YaHei,sans-serif">热点速览 · NO.11</text>
+  <rect x="60" y="52" width="10" height="44" rx="5" fill="#0078d4"/>
+  <text x="86" y="84" fill="#fff" font-size="26" opacity="0.9" font-family="PingFang SC,Microsoft YaHei,sans-serif">科技 · IT之家</text>
+  <text x="60" y="157" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">在安卓手机 App 里</text><text x="60" y="219" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif">运行苹果 iOS 27</text><text x="60" y="281" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif"> 系统：不用刷机、最高</text><text x="60" y="343" fill="#fff" font-size="42" font-weight="700" font-family="PingFang SC,Microsoft YaHei,sans-serif"> 120 帧，开源项…</text>
+  <text x="60" y="452" fill="#fff" font-size="22" opacity="0.6" font-family="PingFang SC,Microsoft YaHei,sans-serif">今日热点 · NO.11</text>
 </svg>
