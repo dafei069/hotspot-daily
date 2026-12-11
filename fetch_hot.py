@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""抓取百度热搜 + 今日头条热榜，去重后取 15 条，输出 data/hot.json。
-只用官方接口：百度 top.baidu.com（带 desc 摘要+配图）、头条 hot-board（带配图）。
-不依赖需要登录 Cookie / 风控严的平台（微博、知乎等）。
+"""抓取百度热搜 + 今日头条热榜 + 微博热搜，去重后取 15 条，输出 hot.json。
+- 百度 top.baidu.com：带 desc 摘要 + 配图
+- 头条 hot-board：带配图
+- 微博：走 uapis.cn 聚合（官方 ajax 接口 403 风控），无摘要、无配图
 每条保留 img_url 供 generate.py 本地化配图。
 """
 import json
@@ -15,6 +16,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
       "Accept-Language": "zh-CN,zh;q=0.9"}
 BAIDU_API = "https://top.baidu.com/api/board?platform=pc&tab=realtime"
 TOUTIAO_API = "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc"
+WEIBO_API = "https://uapis.cn/api/v1/misc/hotboard"
 TARGET = 15
 
 
@@ -27,13 +29,11 @@ def norm(title):
 
 
 def fetch_baidu():
-    """百度热搜：标题 + desc 摘要 + 配图 img。"""
     out = []
     try:
         r = requests.get(BAIDU_API, headers=UA, timeout=20)
         r.raise_for_status()
-        cards = (r.json().get("data") or {}).get("cards") or []
-        for card in cards:
+        for card in (r.json().get("data") or {}).get("cards") or []:
             for it in card.get("content") or []:
                 if not isinstance(it, dict):
                     continue
@@ -54,7 +54,6 @@ def fetch_baidu():
 
 
 def fetch_toutiao():
-    """今日头条热榜：标题 + 配图 Image（无摘要，desc 留空）。"""
     out = []
     try:
         r = requests.get(TOUTIAO_API, headers=UA, timeout=20)
@@ -79,13 +78,43 @@ def fetch_toutiao():
     return out
 
 
+def fetch_weibo():
+    """微博热搜：官方 ajax 403，用 uapis.cn 聚合，无摘要无配图。"""
+    out = []
+    try:
+        r = requests.get(WEIBO_API, params={"type": "weibo"}, headers=UA, timeout=20)
+        r.raise_for_status()
+        for it in (r.json().get("list") or []):
+            title = clean(it.get("title"))
+            if not title:
+                continue
+            info = (it.get("extra") or {}).get("info") or []
+            desc = ""
+            for s in info:
+                if isinstance(s, str) and len(s) > len(title) + 2:
+                    desc = clean(s)
+                    break
+            out.append({
+                "title": title,
+                "url": it.get("url") or "",
+                "desc": desc[:300],
+                "img_url": "",  # 微博聚合接口无配图，generate 阶段回退
+                "hot": str(it.get("hot_value") or ""),
+                "platform": "微博",
+            })
+    except Exception as e:
+        print(f"[warn] 微博热搜抓取失败: {e}")
+    return out
+
+
 def main():
     baidu = fetch_baidu()
     toutiao = fetch_toutiao()
-    print(f"[info] 百度 {len(baidu)} 条 | 头条 {len(toutiao)} 条")
+    weibo = fetch_weibo()
+    print(f"[info] 百度 {len(baidu)} | 头条 {len(toutiao)} | 微博 {len(weibo)}")
 
-    pools = {"baidu": baidu, "toutiao": toutiao}
-    order = ["baidu", "toutiao"]
+    pools = {"baidu": baidu, "toutiao": toutiao, "weibo": weibo}
+    order = ["baidu", "toutiao", "weibo"]
     all_items, seen = [], set()
     for round_i in range(30):
         for pf in order:
@@ -112,9 +141,8 @@ def main():
             json.dump(result, f, ensure_ascii=False, indent=2)
     print(f"[ok] 抓取到 {len(result['items'])} 条热点")
     for i, it in enumerate(result["items"], 1):
-        has_desc = "摘要" if it["desc"] else "无摘要"
-        has_img = "配图" if it["img_url"] else "无图"
-        print(f"  {i:>2}. [{it['platform']}] {it['title'][:34]} ({has_desc}/{has_img})")
+        print(f"  {i:>2}. [{it['platform']}] {it['title'][:34]} "
+              f"({'摘要' if it['desc'] else '无摘要'}/{'配图' if it['img_url'] else '无图'})")
 
 
 if __name__ == "__main__":
